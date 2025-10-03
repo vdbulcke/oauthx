@@ -105,9 +105,20 @@ type TokenResponse struct {
 	receivedAt time.Time `json:"-"`
 }
 
+// SetAuthorizationHeader set "Authorization: Bearer " header with
+// access_token from response
+func (tr *TokenResponse) SetAuthorizationHeader(req *http.Request) {
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", tr.AccessToken))
+}
+
 func (resp *TokenResponse) GetExpiration() time.Time {
 	delta := time.Duration(resp.ExpiresIn) * time.Second
 	return resp.receivedAt.Add(delta)
+}
+
+func (resp *TokenResponse) GetTTL() time.Duration {
+	delta := time.Duration(resp.ExpiresIn) * time.Second
+	return delta
 }
 
 func (c *OAuthClient) DoTokenRequest(ctx context.Context, tr *TokenRequest) (*TokenResponse, error) {
@@ -219,7 +230,7 @@ func (c *OAuthClient) PlumbingDoHttpTokenRequest(ctx context.Context, req *http.
 		return nil, fmt.Errorf("rfc6749: invalid json %w", err)
 	}
 
-	tokenResp.receivedAt = time.Now()
+	tokenResp.receivedAt = TimeFunc()
 	tokenResp.Raw = raw
 
 	return &tokenResp, nil

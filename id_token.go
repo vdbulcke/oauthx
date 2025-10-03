@@ -139,7 +139,8 @@ type IDToken struct {
 	//    established by [RFC8176]; parties using this claim will need to
 	//    agree upon the meanings of any unregistered values used, which may
 	//    be context specific.
-	Amr []string `json:"amr,omitempty"`
+	// Amr []string `json:"amr,omitempty"`
+	Amr JsonArrayAmr `json:"amr,omitempty"`
 
 	// azp
 	//    OPTIONAL.  Authorized party - the party to which the ID Token was
@@ -316,6 +317,52 @@ type OpenIdStandardClaimAddress struct {
 
 	// Country name component.
 	Country string `json:"country,omitempty"`
+}
+
+var AllowNonCompliantAmr = false
+var ErrAmrInvalidType = errors.New("amr: invalid type")
+
+type JsonArrayAmr []string
+
+func (s *JsonArrayAmr) UnmarshalJSON(data []byte) (err error) {
+	var value any
+
+	if err = json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+
+	var amr []string
+
+	switch t := value.(type) {
+	case string:
+		if !AllowNonCompliantAmr {
+			return fmt.Errorf("%w type 'string'", ErrAmrInvalidType)
+		}
+
+		amr = append(amr, t)
+	case []string:
+		amr = append(amr, t...)
+
+	case []any:
+		for _, v := range t {
+			vv, ok := v.(string)
+			if !ok {
+				return ErrAmrInvalidType
+			}
+
+			amr = append(amr, vv)
+
+		}
+	case nil:
+		return nil
+	default:
+		return ErrAmrInvalidType
+
+	}
+
+	*s = amr
+
+	return nil
 }
 
 // UnmarshallClaims [json.Unmarshal] jwt payload into

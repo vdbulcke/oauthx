@@ -9,8 +9,10 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -20,6 +22,8 @@ import (
 	"github.com/vdbulcke/assert"
 	"github.com/vdbulcke/oauthx"
 )
+
+var log = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
 type mockServer struct {
 	// key                              crypto.PrivateKey
@@ -429,6 +433,7 @@ func TestIDTokenParse(t *testing.T) {
 					"iat": jwt.NewNumericDate(time.Now()),
 					"nbf": jwt.NewNumericDate(time.Now()),
 					"sub": "alice",
+					"amr": "foo",
 				},
 			),
 		},
@@ -448,6 +453,7 @@ func TestIDTokenParse(t *testing.T) {
 					"iat": jwt.NewNumericDate(time.Now()),
 					"nbf": jwt.NewNumericDate(time.Now()),
 					"sub": "alice",
+					"amr": []string{"foo"},
 				},
 				clientRS256key,
 				jwa.RSA_OAEP,
@@ -590,11 +596,12 @@ func TestIDTokenParse(t *testing.T) {
 		},
 	}
 
+	oauthx.AllowNonCompliantAmr = true
 	for _, test := range tbl {
 		t.Run(test.testName, func(t *testing.T) {
 			assert.NotNil(test.client, assert.Panic, "a *oauthx.OAuthClient must be defined for each test")
 
-			_, err := test.client.ParseIDToken(ctx, test.idToken)
+			token, err := test.client.ParseIDToken(ctx, test.idToken)
 			if test.valid && err != nil {
 				t.Log("expected valid but got error", err)
 				t.Fail()
@@ -603,6 +610,9 @@ func TestIDTokenParse(t *testing.T) {
 				t.Log("expected  invalid but got no error")
 				t.Fail()
 			}
+
+			log.Info(test.testName, "id_token", token)
+
 		})
 	}
 
