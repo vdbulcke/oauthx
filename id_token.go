@@ -447,6 +447,32 @@ func (c *OAuthClient) WithIDTokenAudianceValidation() IDTokenValidationFunc {
 	}
 }
 
+// WithIDTokenAlternativeAudienceValidation validate that at least one
+// if the audicences are included in the "aud" claim
+//  3. The Client MUST validate that the "aud" (audience) Claim
+//     contains its "client_id" value registered at the Issuer
+//     identified by the "iss" (issuer) Claim as an audience.  The
+//     "aud" (audience) Claim MAY contain an array with more than one
+//     element.  The ID Token MUST be rejected if the ID Token does not
+//     list the Client as a valid audience, or if it contains
+//     additional audiences not trusted by the Client.
+func WithIDTokenAlternativeAudienceValidation(audiences ...string) IDTokenValidationFunc {
+	return func(ctx context.Context, t *IDToken) error {
+
+		if len(audiences) == 0 {
+			return errors.New("id_token: WithIDTokenAlternativeAudienceValidation 'audiences' cannot be empty ")
+		}
+
+		for a := range slices.Values(audiences) {
+			if slices.Contains(t.Audience, a) {
+				return nil
+			}
+		}
+
+		return fmt.Errorf("id_token: 'aud' validation error, expected one of  '%s' in '%s'", strings.Join(audiences, ","), strings.Join(t.Audience, ","))
+	}
+}
+
 // WithIDTokenAuthorizePartyValidation
 //  4. If the implementation is using extensions (which are beyond the
 //     scope of this specification) that result in the "azp"
