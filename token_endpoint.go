@@ -121,6 +121,85 @@ func (resp *TokenResponse) GetTTL() time.Duration {
 	return delta
 }
 
+func (t *TokenResponse) UnmarshallPayload(claims any) error {
+
+	err := json.Unmarshal(t.Raw, claims)
+	if err != nil {
+		return fmt.Errorf("token_response: payload %w", err)
+	}
+
+	return nil
+}
+
+// TokenExchangeResponse rfc8693
+type TokenExchangeResponse struct {
+	// access_token
+	//    REQUIRED.  The security token issued by the authorization server
+	//    in response to the token exchange request.  The "access_token"
+	//    parameter from Section 5.1 of [RFC6749] is used here to carry the
+	//    requested token, which allows this token exchange protocol to use
+	//    the existing OAuth 2.0 request and response constructs defined for
+	//    the token endpoint.  The identifier "access_token" is used for
+	//    historical reasons and the issued token need not be an OAuth
+	//    access token.
+	AccessToken string `json:"access_token"`
+
+	// issued_token_type
+	//    REQUIRED.  An identifier, as described in Section 3, for the
+	//    representation of the issued security token.
+	IssuedTokenType string `json:"issued_token_type"`
+
+	// token_type
+	//   REQUIRED.  A case-insensitive value specifying the method of using
+	//   the access token issued, as specified in Section 7.1 of [RFC6749].
+	//   It provides the client with information about how to utilize the
+	//   access token to access protected resources.  For example, a value
+	//   of "Bearer", as specified in [RFC6750], indicates that the issued
+	//   security token is a bearer token and the client can simply present
+	//   it as is without any additional proof of eligibility beyond the
+	//   contents of the token itself.  Note that the meaning of this
+	//   parameter is different from the meaning of the "issued_token_type"
+	//   parameter, which declares the representation of the issued
+	//   security token; the term "token type" is more typically used to
+	//   mean the structural or syntactical representation of the security
+	//   token, as it is in all "*_token_type" parameters in this
+	//   specification.  If the issued token is not an access token or
+	//   usable as an access token, then the "token_type" value "N_A" is
+	//   used to indicate that an OAuth 2.0 "token_type" identifier is not
+	//   applicable in that context.
+	TokenType string `json:"token_type"`
+
+	// expires_in
+	//    RECOMMENDED.  The validity lifetime, in seconds, of the token
+	//    issued by the authorization server.  Oftentimes, the client will
+	//    not have the inclination or capability to inspect the content of
+	//    the token, and this parameter provides a consistent and token-
+	//    type-agnostic indication of how long the token can be expected to
+	//    be valid.  For example, the value 1800 denotes that the token will
+	//    expire in thirty minutes from the time the response was generated.
+	ExpiresIn expirationTime `json:"expires_in,omitempty"`
+
+	// refresh_token
+	//    OPTIONAL.  A refresh token will typically not be issued when the
+	//    exchange is of one temporary credential (the subject_token) for a
+	//    different temporary credential (the issued token) for use in some
+	//    other context.  A refresh token can be issued in cases where the
+	//    client of the token exchange needs the ability to access a
+	//    resource even when the original credential is no longer valid
+	//    (e.g., user-not-present or offline scenarios where there is no
+	//    longer any user entertaining an active session with the client).
+	//    Profiles or deployments of this specification should clearly
+	//    document the conditions under which a client should expect a
+	//    refresh token in response to "urn:ietf:params:oauth:grant-
+	//    type:token-exchange" grant type requests.
+	RefreshToken string `json:"refresh_token,omitempty"`
+
+	// scope
+	//   OPTIONAL if the scope of the issued security token is identical to
+	//   the scope requested by the client; otherwise, it is REQUIRED.
+	Scope string `json:"scope,omitempty"`
+}
+
 func (c *OAuthClient) DoTokenRequest(ctx context.Context, tr *TokenRequest) (*TokenResponse, error) {
 	assert.NotNil(ctx, assert.Panic, "oauth-client: 'ctx' cannot be nil")
 	assert.NotNil(tr, assert.Panic, "oauth-client: 'TokenRequest' cannot be nil")

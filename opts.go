@@ -10,8 +10,13 @@ import (
 )
 
 const (
-	TokenTypeAccessToken  = "access_token"
-	TokenTypeRefreshToken = "refresh_token"
+	TokenTypeAccessToken            = "access_token"
+	TokenTypeRefreshToken           = "refresh_token"
+	TokenTypeIdentifierAccessToken  = "urn:ietf:params:oauth:token-type:access_token"
+	TokenTypeIdentifierRefreshToken = "urn:ietf:params:oauth:token-type:refresh_token"
+	TokenTypeIdentifierIDToken      = "urn:ietf:params:oauth:token-type:id_token"
+	TokenTypeIdentifierSAML1        = "urn:ietf:params:oauth:token-type:saml1"
+	TokenTypeIdentifierSAML2        = "urn:ietf:params:oauth:token-type:saml2"
 )
 
 type OAuthContext struct {
@@ -119,6 +124,12 @@ type setParam struct{ k, v string }
 func (p setParam) SetValue(m url.Values)                    { m.Set(p.k, p.v) }
 func (p setParam) SetClaim(m map[string]interface{})        {}
 func (p setParam) SetRequestContext(oauthCtx *OAuthContext) {}
+
+type setMultiValueParam struct{ k, v string }
+
+func (p setMultiValueParam) SetValue(m url.Values)                    { m.Add(p.k, p.v) }
+func (p setMultiValueParam) SetClaim(m map[string]interface{})        {}
+func (p setMultiValueParam) SetRequestContext(oauthCtx *OAuthContext) {}
 
 type setJSONParam struct {
 	k string
@@ -253,6 +264,11 @@ func WithStrictRequiredAuthorizationParams() OAuthOption {
 // When used for [oauthx.AuthZRequest]
 func SetOAuthParam(key, value string) OAuthOption {
 	return setParamAndClaim{key, value}
+}
+
+// SetMultiValueOAuthParam set multivalue param
+func SetMultiValueOAuthParam(key, value string) OAuthOption {
+	return setMultiValueParam{key, value}
 }
 
 // ResponseTypeCodeOpt set response_type=code in both param and request jwt
@@ -418,6 +434,78 @@ func ClaimsParameterOpt(claims *OpenIdRequestedClaimsParam) OAuthOption {
 // in request= jwt
 func AuthorizationDetailsParamaterOpt(authDetails AuthorizationDetails) OAuthOption {
 	return SetOAuthJSONParam("authorization_details", authDetails)
+}
+
+// TokenExchangeGrantTypeOpt add rfc8693 urn:ietf:params:oauth:grant-type:token-exchange
+// grant_type
+func TokenExchangeGrantTypeOpt() OAuthOption {
+	return GrantTypeOpt("urn:ietf:params:oauth:grant-type:token-exchange")
+}
+
+// AudienceOpt set 'audience' param
+func AudienceOpt(aud string) OAuthOption {
+	return SetMultiValueOAuthParam("audience", aud)
+}
+
+// RequestedTokenTypeOpt  rfc8693 'requested_token_type' param
+//
+// requested_token_type
+//
+//	OPTIONAL.  An identifier, as described in Section 3, for the type
+//	of the requested security token.  If the requested type is
+//	unspecified, the issued token type is at the discretion of the
+//	authorization server and may be dictated by knowledge of the
+//	requirements of the service or resource indicated by the
+//	"resource" or "audience" parameter.
+func RequestedTokenTypeOpt(requestTokenType string) OAuthOption {
+	return SetOAuthParam("requested_token_type", requestTokenType)
+}
+
+// SubjectTokenOpt rfc8693 'subject_token' param
+//
+// subject_token
+//
+//	REQUIRED.  A security token that represents the identity of the
+//	party on behalf of whom the request is being made.  Typically, the
+//	subject of this token will be the subject of the security token
+//	issued in response to the request.
+func SubjectTokenOpt(subjectToken string) OAuthOption {
+	return SetOAuthParam("subject_token", subjectToken)
+}
+
+// SubjectTokenTypeOpt rfc8693 'subject_token_type' param
+//
+// subject_token_type
+//
+//	REQUIRED.  An identifier, as described in Section 3, that
+//	indicates the type of the security token in the "subject_token"
+//	parameter.
+func SubjectTokenTypeOpt(subjectTokenType string) OAuthOption {
+	return SetOAuthParam("subject_token_type", subjectTokenType)
+}
+
+// ActorTokenOpt rfc8693 'actor_token' param
+//
+// actor_token
+//
+//	OPTIONAL.  A security token that represents the identity of the
+//	acting party.  Typically, this will be the party that is
+//	authorized to use the requested security token and act on behalf
+//	of the subject.
+func ActorTokenOpt(actorToken string) OAuthOption {
+	return SetOAuthParam("actor_token", actorToken)
+}
+
+// ActorTokenTypeOpt rfc8693 'actor_token_type' param
+//
+// actor_token_type
+//
+//	An identifier, as described in Section 3, that indicates the type
+//	of the security token in the "actor_token" parameter.  This is
+//	REQUIRED when the "actor_token" parameter is present in the
+//	request but MUST NOT be included otherwise.
+func ActorTokenTypeOpt(actorTokenType string) OAuthOption {
+	return SetOAuthParam("actor_token_type", actorTokenType)
 }
 
 // 5.5.1.  Individual Claims Requests
