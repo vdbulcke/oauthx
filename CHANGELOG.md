@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [unreleased]
+
+### 🚀 Features
+
+- Allow non-compliant amr + token cache utility
+- *(id_token)* Add alternative audience validation option
+- Implement rfc8693 Token Exchange
+
+### 🐛 Bug Fixes
+
+- [**breaking**] Deprecated 'audiance' for 'audience' variables and functions
+```
+Deprecate
+- WithIDTokenAudianceValidation()
+- WithPrivateKeyJwtEndpointAsAudiance()
+- WithPrivateKeyJwtFixedAudiance(aud string)
+- WithPrivateKeyJwtAlternativeEndpointAudiance(endpoint OAuthAuthenticatedEndpoint, aud string)
+- JwtAccessTokenValidateAudiance()
+```
+
+
+### 📚 Documentation
+
+- Changelog
+- Update README
+
 ## [0.3.0] - 2025-06-04
 
 ### 🚀 Features
@@ -9,6 +35,10 @@ All notable changes to this project will be documented in this file.
 - *(rar)* Add AuthorizationDetailsAllowUnregisteredType flag
 - Rfc9068 jwt access token new ParseJwtAccessToken() function
 - [**breaking**] Rfc9101 set header typ 'oauth-authz-req+jwt' for request jwt
+```
+Add extraHeaderFields param to  SignJWT() from OAuthPrivateKey interface
+```
+
 
 ### 🐛 Bug Fixes
 
