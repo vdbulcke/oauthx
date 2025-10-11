@@ -428,7 +428,7 @@ func (c *OAuthClient) WithIDTokenIssuerValidation() IDTokenValidationFunc {
 	}
 }
 
-// WithIDTokenAudianceValidation
+// WithIDTokenAudienceValidation
 //  3. The Client MUST validate that the "aud" (audience) Claim
 //     contains its "client_id" value registered at the Issuer
 //     identified by the "iss" (issuer) Claim as an audience.  The
@@ -436,7 +436,7 @@ func (c *OAuthClient) WithIDTokenIssuerValidation() IDTokenValidationFunc {
 //     element.  The ID Token MUST be rejected if the ID Token does not
 //     list the Client as a valid audience, or if it contains
 //     additional audiences not trusted by the Client.
-func (c *OAuthClient) WithIDTokenAudianceValidation() IDTokenValidationFunc {
+func (c *OAuthClient) WithIDTokenAudienceValidation() IDTokenValidationFunc {
 	return func(ctx context.Context, t *IDToken) error {
 
 		if slices.Contains(t.Audience, c.ClientId) {
@@ -445,6 +445,13 @@ func (c *OAuthClient) WithIDTokenAudianceValidation() IDTokenValidationFunc {
 
 		return fmt.Errorf("id_token: 'aud' validation error, expected '%s' in '%s'", c.ClientId, strings.Join(t.Audience, ","))
 	}
+}
+
+// WithIDTokenAudianceValidation
+//
+// Deprecated: use [oauthx.WithIDTokenAudienceValidation] instead
+func (c *OAuthClient) WithIDTokenAudianceValidation() IDTokenValidationFunc {
+	return c.WithIDTokenAudienceValidation()
 }
 
 // WithIDTokenAlternativeAudienceValidation validate that at least one
@@ -630,7 +637,7 @@ func WithIDTokenAuthTimeValidation(maxDuration time.Duration) IDTokenValidationF
 // NewIDTokenDefaultValidation creates default validation options for IDToken validation
 //   - [oauthx.WithIDTokenRequiredClaimsValidation]
 //   - [OAuthClient.WithIDTokenIssuerValidation]
-//   - [OAuthClient.WithIDTokenAudianceValidation]
+//   - [OAuthClient.WithIDTokenAudienceValidation]
 //   - [OAuthClient.WithIDTokenSignatureValidation]
 //   - [oauthx.WithIDTokenExpirationValidation]
 //   - add extraOtps in the list
@@ -648,7 +655,7 @@ func (c *OAuthClient) NewIDTokenDefaultValidation(extraOpts ...IDTokenValidation
 		//     element.  The ID Token MUST be rejected if the ID Token does not
 		//     list the Client as a valid audience, or if it contains
 		//     additional audiences not trusted by the Client.
-		c.WithIDTokenAudianceValidation(),
+		c.WithIDTokenAudienceValidation(),
 		//  6. If the ID Token is received via direct communication between the
 		//     Client and the Token Endpoint (which it is in this flow), the
 		//     TLS server validation MAY be used to validate the issuer in

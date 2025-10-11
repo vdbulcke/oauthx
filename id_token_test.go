@@ -481,7 +481,7 @@ func TestIDTokenParse(t *testing.T) {
 			),
 		},
 		{
-			testName: "valid token: multiple audiance",
+			testName: "valid token: multiple audience",
 			valid:    true,
 			client:   client,
 			mock:     mockServerRS256,

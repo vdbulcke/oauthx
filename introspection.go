@@ -508,8 +508,8 @@ func (c *OAuthClient) verifyIntrospectionSignature(ctx context.Context, r *Intro
 
 		}
 
-		if !slices.Contains(claims.Audiance, c.ClientId) {
-			return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: invalid 'aud' expected %s in [%s] ", c.ClientId, strings.Join(claims.Audiance, ","))
+		if !slices.Contains(claims.Audience, c.ClientId) {
+			return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: invalid 'aud' expected %s in [%s] ", c.ClientId, strings.Join(claims.Audience, ","))
 		}
 	}
 
@@ -577,5 +577,5 @@ func (c *OAuthClient) decryptIntrospect(r *IntrospectionResponse, body []byte, o
 // resource server's identifier.
 type introspectionSignRequiredClaim struct {
 	Issuer   string           `json:"iss"`
-	Audiance jwt.ClaimStrings `json:"aud"`
+	Audience jwt.ClaimStrings `json:"aud"`
 }

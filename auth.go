@@ -216,14 +216,14 @@ type PrivateKeyJwt struct {
 	ClientId string
 
 	alwaysIncludeClientIdParam bool
-	endpointAudiance           bool
+	endpointAudience           bool
 
-	fixedAudiance string
+	fixedAudience string
 
-	pushedAuthorizationRequestEndpointAudiance string
-	tokenEndpointAudiance                      string
-	introspectionEndpointAudiance              string
-	revocationEndpointAudiance                 string
+	pushedAuthorizationRequestEndpointAudience string
+	tokenEndpointAudience                      string
+	introspectionEndpointAudience              string
+	revocationEndpointAudience                 string
 
 	ttl time.Duration
 
@@ -246,48 +246,69 @@ func WithPrivateKeyJwtAlwaysIncludeClientIdParam() PrivateKeyJwtOptFunc {
 	}
 }
 
-// WithPrivateKeyJwtEndpointAsAudiance set the 'aud' claims the jwt
+// WithPrivateKeyJwtEndpointAsAudience set the 'aud' claims the jwt
 // assertion to the current endpoint of the request
 //
-// Since it cannot be used with [oauthx.WithPrivateKeyJwtFixedAudiance]
-// it resets any fixed audiance previously set
-func WithPrivateKeyJwtEndpointAsAudiance() PrivateKeyJwtOptFunc {
+// Since it cannot be used with [oauthx.WithPrivateKeyJwtFixedAudience]
+// it resets any fixed audience previously set
+func WithPrivateKeyJwtEndpointAsAudience() PrivateKeyJwtOptFunc {
 	return func(a *PrivateKeyJwt) {
-		a.endpointAudiance = true
-		a.fixedAudiance = ""
+		a.endpointAudience = true
+		a.fixedAudience = ""
 	}
 }
 
-// WithPrivateKeyJwtFixedAudiance set the 'aud' claims the jwt
+// WithPrivateKeyJwtEndpointAsAudiance
+//
+// Deprecated: use [oauthx.WithPrivateKeyJwtEndpointAsAudience] instead
+func WithPrivateKeyJwtEndpointAsAudiance() PrivateKeyJwtOptFunc {
+	return WithPrivateKeyJwtEndpointAsAudience()
+}
+
+// WithPrivateKeyJwtFixedAudience set the 'aud' claims the jwt
 // assertion to the aud for all endpoint
 //
 // typically aud should be the issuer
 //
-// Since it cannot be used with [oauthx.WithPrivateKeyJwtEndpointAsAudiance]
-// it disables WithPrivateKeyJwtEndpointAsAudiance option
-func WithPrivateKeyJwtFixedAudiance(aud string) PrivateKeyJwtOptFunc {
+// Since it cannot be used with [oauthx.WithPrivateKeyJwtEndpointAsAudience]
+// it disables WithPrivateKeyJwtEndpointAsAudience option
+func WithPrivateKeyJwtFixedAudience(aud string) PrivateKeyJwtOptFunc {
 	return func(a *PrivateKeyJwt) {
-		a.fixedAudiance = aud
-		a.endpointAudiance = false
+		a.fixedAudience = aud
+		a.endpointAudience = false
 	}
 }
 
-// WithPrivateKeyJwtPushedAuthorizationRequestEndpointAudiance set the 'aud' claims the jwt
+// WithPrivateKeyJwtFixedAudiance
+//
+// Deprecated: use [oauthx.WithPrivateKeyJwtFixedAudience]
+func WithPrivateKeyJwtFixedAudiance(aud string) PrivateKeyJwtOptFunc {
+	return WithPrivateKeyJwtFixedAudience(aud)
+}
+
+// WithPrivateKeyJwtAlternativeEndpointAudience set the 'aud' claims the jwt
 // assertion to the aud for the endpoint
-func WithPrivateKeyJwtAlternativeEndpointAudiance(endpoint OAuthAuthenticatedEndpoint, aud string) PrivateKeyJwtOptFunc {
+func WithPrivateKeyJwtAlternativeEndpointAudience(endpoint OAuthAuthenticatedEndpoint, aud string) PrivateKeyJwtOptFunc {
 	return func(a *PrivateKeyJwt) {
 		switch endpoint {
 		case PushedAuthorizationRequestEndpoint:
-			a.pushedAuthorizationRequestEndpointAudiance = aud
+			a.pushedAuthorizationRequestEndpointAudience = aud
 		case TokenEndpoint:
-			a.tokenEndpointAudiance = aud
+			a.tokenEndpointAudience = aud
 		case IntrospectionEndpoint:
-			a.introspectionEndpointAudiance = aud
+			a.introspectionEndpointAudience = aud
 		case RevocationEndpoint:
-			a.revocationEndpointAudiance = aud
+			a.revocationEndpointAudience = aud
 
 		}
 	}
+}
+
+// WithPrivateKeyJwtPushedAuthorizationRequestEndpointAudiance
+//
+// Deprecated: use [oauthx.WithPrivateKeyJwtAlternativeEndpointAudience]
+func WithPrivateKeyJwtAlternativeEndpointAudiance(endpoint OAuthAuthenticatedEndpoint, aud string) PrivateKeyJwtOptFunc {
+	return WithPrivateKeyJwtAlternativeEndpointAudience(endpoint, aud)
 }
 
 // NewPrivateKeyJwt creates a new 'private_key_jwt' authmethod
@@ -296,7 +317,7 @@ func NewPrivateKeyJwt(clientId string, signer OAuthPrivateKey, opts ...PrivateKe
 		ClientId:                   clientId,
 		jwtSigner:                  signer,
 		alwaysIncludeClientIdParam: false,
-		endpointAudiance:           false,
+		endpointAudience:           false,
 		ttl:                        5 * time.Minute,
 	}
 
@@ -367,7 +388,7 @@ func (a *PrivateKeyJwt) GenerateJwtProfileAssertion(endpointType OAuthAuthentica
 
 	jti := assert.Must(RandString(10))
 
-	aud := a.getAudiance(endpointType, endpoint)
+	aud := a.getAudience(endpointType, endpoint)
 
 	claims := jwt.RegisteredClaims{
 
@@ -422,35 +443,35 @@ func (a *PrivateKeyJwt) GenerateJwtProfileAssertion(endpointType OAuthAuthentica
 	return a.jwtSigner.SignJWT(claims)
 }
 
-func (a *PrivateKeyJwt) getAudiance(endpointType OAuthAuthenticatedEndpoint, endpoint string) string {
+func (a *PrivateKeyJwt) getAudience(endpointType OAuthAuthenticatedEndpoint, endpoint string) string {
 
-	// if a.endpointAudiance
+	// if a.endpointAudience
 	aud := endpoint
 
-	if a.fixedAudiance != "" {
-		aud = a.fixedAudiance
+	if a.fixedAudience != "" {
+		aud = a.fixedAudience
 	}
 
 	switch endpointType {
 	case PushedAuthorizationRequestEndpoint:
 
-		if a.pushedAuthorizationRequestEndpointAudiance != "" {
-			aud = a.pushedAuthorizationRequestEndpointAudiance
+		if a.pushedAuthorizationRequestEndpointAudience != "" {
+			aud = a.pushedAuthorizationRequestEndpointAudience
 		}
 	case TokenEndpoint:
 
-		if a.tokenEndpointAudiance != "" {
-			aud = a.tokenEndpointAudiance
+		if a.tokenEndpointAudience != "" {
+			aud = a.tokenEndpointAudience
 		}
 	case IntrospectionEndpoint:
 
-		if a.introspectionEndpointAudiance != "" {
-			aud = a.introspectionEndpointAudiance
+		if a.introspectionEndpointAudience != "" {
+			aud = a.introspectionEndpointAudience
 		}
 	case RevocationEndpoint:
 
-		if a.revocationEndpointAudiance != "" {
-			aud = a.revocationEndpointAudiance
+		if a.revocationEndpointAudience != "" {
+			aud = a.revocationEndpointAudience
 		}
 	}
 

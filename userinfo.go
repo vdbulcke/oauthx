@@ -353,8 +353,8 @@ func (c *OAuthClient) verifyUserinfoSignature(ctx context.Context, u *Userinfo, 
 
 		}
 
-		if !slices.Contains(claims.Audiance, c.ClientId) {
-			return nil, fmt.Errorf("userinfo: invalid 'aud' expected %s in [%s] ", c.ClientId, strings.Join(claims.Audiance, ","))
+		if !slices.Contains(claims.Audience, c.ClientId) {
+			return nil, fmt.Errorf("userinfo: invalid 'aud' expected %s in [%s] ", c.ClientId, strings.Join(claims.Audience, ","))
 		}
 	}
 
@@ -426,5 +426,5 @@ type userinfoRequireClaims struct {
 // the RP's Client ID value.
 type userinfoSignRequiredClaim struct {
 	Issuer   string           `json:"iss"`
-	Audiance jwt.ClaimStrings `json:"aud"`
+	Audience jwt.ClaimStrings `json:"aud"`
 }

@@ -255,7 +255,7 @@ func JwtAccessTokenValidatExpiration() JwtAccessTokenValidationFunc {
 //     resource server expects for itself.  The JWT access token MUST be
 //     rejected if "aud" does not contain a resource indicator of the
 //     current resource server as a valid audience.
-func (c *OAuthClient) JwtAccessTokenValidateAudiance() JwtAccessTokenValidationFunc {
+func (c *OAuthClient) JwtAccessTokenValidateAudience() JwtAccessTokenValidationFunc {
 	return func(ctx context.Context, at *JwtAccessToken, opt *JwtAccessTokenParseOption) error {
 
 		if slices.Contains(at.Audience, c.ClientId) {
@@ -264,6 +264,13 @@ func (c *OAuthClient) JwtAccessTokenValidateAudiance() JwtAccessTokenValidationF
 
 		return fmt.Errorf("rfc9068: 'aud' validation error, expected '%s' in '%s'", c.ClientId, strings.Join(at.Audience, ","))
 	}
+}
+
+// JwtAccessTokenValidateAudiance
+//
+// Deprecated: use [oauthx.JwtAccessTokenValidateAudience] instead
+func (c *OAuthClient) JwtAccessTokenValidateAudiance() JwtAccessTokenValidationFunc {
+	return c.JwtAccessTokenValidateAudience()
 }
 
 func (c *OAuthClient) JwtAccessTokenValidateSignature() JwtAccessTokenValidationFunc {
@@ -375,7 +382,7 @@ func (c *OAuthClient) NewDefaultJwtAccessTokenParseOption() *JwtAccessTokenParse
 			//    resource server expects for itself.  The JWT access token MUST be
 			//    rejected if "aud" does not contain a resource indicator of the
 			//    current resource server as a valid audience.
-			c.JwtAccessTokenValidateAudiance(),
+			c.JwtAccessTokenValidateAudience(),
 
 			// *  The resource server MUST validate the signature of all incoming
 			//    JWT access tokens according to [RFC7515] using the algorithm
