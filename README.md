@@ -17,6 +17,7 @@ implements the following standards:
 - rfc9126: Pushed Authorization Request (`request_uri` parameter)
 - rfc9396: RAR (`authorization_details`)
 - rfc9068: JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens (JWT AccessToken)
+- rfc8693: Token Exchange
 - openid-connect-core: 3.1.3.7.  ID Token Validation
 - openid-connect-core: 3.1.3.8.  Access Token Validation
 - openid-connect-core: 5.5.   Requesting Claims using the "claims" Request Parameter`claims=`
