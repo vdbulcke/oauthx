@@ -24,6 +24,9 @@ func (c *OAuthClient) PlumbingGenerateRFC9101RequestJwt(claims map[string]any, e
 	jwtClaims["aud"] = c.wk.Issuer
 	jwtClaims["iss"] = c.ClientId
 
+	jti := assert.Must(RandString(10))
+	jwtClaims["jti"] = jti
+
 	// add extra claims
 	for k, v := range claims {
 		jwtClaims[k] = v
