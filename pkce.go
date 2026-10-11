@@ -69,7 +69,7 @@ func (p challengeOption) SetValue(m url.Values) {
 	m.Set("code_challenge", p.challenge)
 }
 
-func (p challengeOption) SetClaim(m map[string]interface{}) {
+func (p challengeOption) SetClaim(m map[string]any) {
 	m["code_challenge_method"] = p.challenge_method
 	m["code_challenge"] = p.challenge
 }

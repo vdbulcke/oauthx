@@ -217,7 +217,7 @@ func (ks *RemoteJWKSet) getJwkSet() jose.JSONWebKeySet {
 
 func (ks *RemoteJWKSet) getJwkSetWithSync(ctx context.Context) (jose.JSONWebKeySet, error) {
 
-	_, err, _ := ks.requestGroup.Do(ks.JwksUri, func() (interface{}, error) {
+	_, err, _ := ks.requestGroup.Do(ks.JwksUri, func() (any, error) {
 		err := ks.syncRemoteJwksUri(ctx)
 		if err != nil {
 			return false, fmt.Errorf("jwks_uri: inflight %w", err)

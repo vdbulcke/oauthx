@@ -396,7 +396,7 @@ func WithIDTokenRequiredClaimsValidation() IDTokenValidationFunc {
 
 		validate := validator.New()
 		validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
-			name := strings.SplitN(fld.Tag.Get("json"), ",", 2)[0]
+			name, _, _ := strings.Cut(fld.Tag.Get("json"), ",")
 
 			if name == "-" {
 				return ""

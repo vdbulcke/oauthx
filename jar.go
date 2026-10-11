@@ -2,6 +2,7 @@ package oauthx
 
 import (
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -28,9 +29,7 @@ func (c *OAuthClient) PlumbingGenerateRFC9101RequestJwt(claims map[string]any, e
 	jwtClaims["jti"] = jti
 
 	// add extra claims
-	for k, v := range claims {
-		jwtClaims[k] = v
-	}
+	maps.Copy(jwtClaims, claims)
 
 	signedJwt, err := c.privateKey.SignJWT(jwtClaims, extraHeaderFields...)
 	if err != nil {

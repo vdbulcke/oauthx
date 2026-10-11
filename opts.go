@@ -40,23 +40,23 @@ type OAuthOption interface {
 	// SetValue set querystring paramater
 	SetValue(url.Values)
 	// SetClaim set RFC9101 'request' jwt claim
-	SetClaim(map[string]interface{})
+	SetClaim(map[string]any)
 	// SetRequestContext save option in request context
 	SetRequestContext(oauthCtx *OAuthContext)
 }
 
 type withParOtp struct{}
 
-func (p withParOtp) SetValue(_ url.Values)             {}
-func (p withParOtp) SetClaim(_ map[string]interface{}) {}
+func (p withParOtp) SetValue(_ url.Values)     {}
+func (p withParOtp) SetClaim(_ map[string]any) {}
 func (p withParOtp) SetRequestContext(oauthCtx *OAuthContext) {
 	oauthCtx.WithRFC9126Par = true
 }
 
 type withRequestOpt struct{}
 
-func (p withRequestOpt) SetValue(_ url.Values)             {}
-func (p withRequestOpt) SetClaim(_ map[string]interface{}) {}
+func (p withRequestOpt) SetValue(_ url.Values)     {}
+func (p withRequestOpt) SetClaim(_ map[string]any) {}
 func (p withRequestOpt) SetRequestContext(oauthCtx *OAuthContext) {
 	oauthCtx.WithRFC9101Request = true
 }
@@ -76,23 +76,23 @@ func (p withStrictRequestOpt) SetValue(m url.Values) {
 	}
 }
 
-func (p withStrictRequestOpt) SetClaim(_ map[string]interface{}) {}
+func (p withStrictRequestOpt) SetClaim(_ map[string]any) {}
 func (p withStrictRequestOpt) SetRequestContext(oauthCtx *OAuthContext) {
 	oauthCtx.WithRFC9101Request = true
 }
 
 type withLegacyRequestJwtTypOpt struct{}
 
-func (p withLegacyRequestJwtTypOpt) SetValue(_ url.Values)             {}
-func (p withLegacyRequestJwtTypOpt) SetClaim(_ map[string]interface{}) {}
+func (p withLegacyRequestJwtTypOpt) SetValue(_ url.Values)     {}
+func (p withLegacyRequestJwtTypOpt) SetClaim(_ map[string]any) {}
 func (p withLegacyRequestJwtTypOpt) SetRequestContext(oauthCtx *OAuthContext) {
 	oauthCtx.LegacyRFC9101RequestJwtTyp = true
 }
 
 type setParamAndClaim struct{ k, v string }
 
-func (p setParamAndClaim) SetValue(m url.Values)             { m.Set(p.k, p.v) }
-func (p setParamAndClaim) SetClaim(m map[string]interface{}) { m[p.k] = p.v }
+func (p setParamAndClaim) SetValue(m url.Values)     { m.Set(p.k, p.v) }
+func (p setParamAndClaim) SetClaim(m map[string]any) { m[p.k] = p.v }
 func (p setParamAndClaim) SetRequestContext(oauthCtx *OAuthContext) {
 	switch p.k {
 	case "client_id":
@@ -113,8 +113,8 @@ func (p setParamAndClaim) SetRequestContext(oauthCtx *OAuthContext) {
 
 type strictRequiredAuthorizationParameter struct{}
 
-func (p strictRequiredAuthorizationParameter) SetValue(_ url.Values)             {}
-func (p strictRequiredAuthorizationParameter) SetClaim(_ map[string]interface{}) {}
+func (p strictRequiredAuthorizationParameter) SetValue(_ url.Values)     {}
+func (p strictRequiredAuthorizationParameter) SetClaim(_ map[string]any) {}
 func (p strictRequiredAuthorizationParameter) SetRequestContext(oauthCtx *OAuthContext) {
 	oauthCtx.WithStrictRequiredAuthorizationParams = true
 }
@@ -122,18 +122,18 @@ func (p strictRequiredAuthorizationParameter) SetRequestContext(oauthCtx *OAuthC
 type setParam struct{ k, v string }
 
 func (p setParam) SetValue(m url.Values)                    { m.Set(p.k, p.v) }
-func (p setParam) SetClaim(m map[string]interface{})        {}
+func (p setParam) SetClaim(m map[string]any)                {}
 func (p setParam) SetRequestContext(oauthCtx *OAuthContext) {}
 
 type setMultiValueParam struct{ k, v string }
 
 func (p setMultiValueParam) SetValue(m url.Values)                    { m.Add(p.k, p.v) }
-func (p setMultiValueParam) SetClaim(m map[string]interface{})        {}
+func (p setMultiValueParam) SetClaim(m map[string]any)                {}
 func (p setMultiValueParam) SetRequestContext(oauthCtx *OAuthContext) {}
 
 type setJSONParam struct {
 	k string
-	v interface{}
+	v any
 }
 
 func (p setJSONParam) SetValue(m url.Values) {
@@ -143,7 +143,7 @@ func (p setJSONParam) SetValue(m url.Values) {
 	m.Set(p.k, string(payload))
 }
 
-func (p setJSONParam) SetClaim(m map[string]interface{}) {
+func (p setJSONParam) SetClaim(m map[string]any) {
 	m[p.k] = p.v
 }
 
@@ -151,12 +151,12 @@ func (p setJSONParam) SetRequestContext(oauthCtx *OAuthContext) {}
 
 type setClaimsOnly struct {
 	k string
-	v interface{}
+	v any
 }
 
 func (p setClaimsOnly) SetValue(m url.Values) {}
 
-func (p setClaimsOnly) SetClaim(m map[string]interface{}) {
+func (p setClaimsOnly) SetClaim(m map[string]any) {
 	m[p.k] = p.v
 }
 
@@ -165,7 +165,7 @@ func (p setClaimsOnly) SetRequestContext(oauthCtx *OAuthContext) {}
 // SetOAuthJSONParam when passed at parameter
 // the value is json.Unmarshall as a string, but when
 // parameter key is passed in request jwt it is kept as json object
-func SetOAuthJSONParam(key string, value interface{}) OAuthOption {
+func SetOAuthJSONParam(key string, value any) OAuthOption {
 	return setJSONParam{key, value}
 }
 
@@ -179,7 +179,7 @@ func SetOAuthParamOnly(key, value string) OAuthOption {
 // request jwt (see [oauthx.WithGeneratedRequestJWT])
 //
 // ONLY for [oauthx.AuthZRequest]
-func SetOAuthClaimOnly(key string, value interface{}) OAuthOption {
+func SetOAuthClaimOnly(key string, value any) OAuthOption {
 	return setClaimsOnly{k: key, v: value}
 }
 
@@ -525,7 +525,7 @@ type OpenIdRequestedClaim struct {
 	// value
 	//    OPTIONAL.  Requests that the Claim be returned with a
 	//    particular value.
-	Value interface{} `json:"value,omitempty"`
+	Value any `json:"value,omitempty"`
 
 	// values
 	//    OPTIONAL.  Requests that the Claim be returned with one of a
@@ -533,10 +533,10 @@ type OpenIdRequestedClaim struct {
 	//    preference.  This is processed equivalently to a "value"
 	//    request, except that a choice of acceptable Claim values is
 	//    provided.
-	Values []interface{} `json:"values,omitempty"`
+	Values []any `json:"values,omitempty"`
 }
 
-func NewOpenIdRequestedClaim(essential bool, values []interface{}) *OpenIdRequestedClaim {
+func NewOpenIdRequestedClaim(essential bool, values []any) *OpenIdRequestedClaim {
 	c := &OpenIdRequestedClaim{
 		Essential: essential,
 	}
@@ -550,9 +550,9 @@ func NewOpenIdRequestedClaim(essential bool, values []interface{}) *OpenIdReques
 	return c
 }
 
-func (c *OpenIdRequestedClaim) GetValues() []interface{} {
+func (c *OpenIdRequestedClaim) GetValues() []any {
 	if c.Value != "" {
-		return []interface{}{c.Value}
+		return []any{c.Value}
 	}
 
 	return c.Values
