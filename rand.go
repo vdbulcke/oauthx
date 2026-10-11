@@ -73,12 +73,12 @@ func NewState(size int) string {
 	return n
 }
 
-// RandString generates a base64-urlencoded string
+// RandString generates a base64 string
 // from nByte random data
 func RandString(nByte int) (string, error) {
 	b := make([]byte, nByte)
 	if _, err := io.ReadFull(rand.Reader, b); err != nil {
 		return "", err
 	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
+	return base64.RawStdEncoding.EncodeToString(b), nil
 }

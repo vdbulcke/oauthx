@@ -24,7 +24,7 @@ var (
 	ErrValidationMissingAtHash = errors.New("id_token: missing 'at_hash' claims")
 )
 
-// openid-core-spec 2. ID Token
+// IDToken openid-core-spec 2. ID Token
 //
 //	The primary extension that OpenID Connect makes to OAuth 2.0 to
 //	enable End-Users to be Authenticated is the ID Token data structure.
@@ -182,7 +182,7 @@ type IDToken struct {
 	Sig jose.Signature `json:"-"`
 }
 
-// openid-core-spec 5.1.  Standard Claims
+// OpendIdStandardClaims openid-core-spec 5.1.  Standard Claims
 //
 // This specification defines a set of standard Claims.  They can be
 // requested to be returned either in the UserInfo Response, per
@@ -279,7 +279,7 @@ type OpendIdStandardClaims struct {
 	UpdatedAt *jwt.NumericDate `json:"updated_at,omitempty"`
 }
 
-// openid-core-spec 5.1.1.  Address Claim
+// OpenIdStandardClaimAddress openid-core-spec 5.1.1.  Address Claim
 //
 //	The Address Claim represents a physical mailing address.
 //	Implementations MAY return only a subset of the fields of an
