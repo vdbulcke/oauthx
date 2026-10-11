@@ -127,8 +127,34 @@ func (p setParam) SetRequestContext(oauthCtx *OAuthContext) {}
 
 type setMultiValueParam struct{ k, v string }
 
-func (p setMultiValueParam) SetValue(m url.Values)                    { m.Add(p.k, p.v) }
-func (p setMultiValueParam) SetClaim(m map[string]any)                {}
+func (p setMultiValueParam) SetValue(m url.Values) { m.Add(p.k, p.v) }
+func (p setMultiValueParam) SetClaim(m map[string]any) {
+	value, found := m[p.k]
+	if !found {
+		// single value item
+		// as JSON string
+		// For example used for
+		// audience or resource indicator
+		m[p.k] = p.v
+		return
+	}
+
+	switch existing := value.(type) {
+	case string:
+		values := []string{existing}
+		values = append(values, p.v)
+
+		// replace key in map
+		m[p.k] = values
+
+	case []string:
+		existing = append(existing, p.v)
+		m[p.k] = existing
+
+	}
+	// default: should it panic here ?
+
+}
 func (p setMultiValueParam) SetRequestContext(oauthCtx *OAuthContext) {}
 
 type setJSONParam struct {
@@ -266,7 +292,9 @@ func SetOAuthParam(key, value string) OAuthOption {
 	return setParamAndClaim{key, value}
 }
 
-// SetMultiValueOAuthParam set multivalue param
+// SetMultiValueOAuthParam set multivalue param, as repeated query param
+// or for request JWT as JSON string for single value or array of string
+// for multi values
 func SetMultiValueOAuthParam(key, value string) OAuthOption {
 	return setMultiValueParam{key, value}
 }
