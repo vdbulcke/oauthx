@@ -531,5 +531,5 @@ func fetchWellKnown(ctx context.Context, wkEndpoint string, opts ...WellKnownOtp
 }
 
 func (c *OAuthClient) GetWellknown() *WellKnownConfiguration {
-	return c.wk
+	return c.issuer.wk
 }

@@ -49,7 +49,7 @@ func (resp *PushedAuthorizationRequestResponse) GetExpiration() time.Time {
 func (c *OAuthClient) PlumbingNewHttpPARRequest(params url.Values) (*http.Request, error) {
 	assert.NotNil(c.authmethod, assert.Panic, "oauth-client: missing required 'authmethod'")
 	assert.NotNil(params, assert.Panic, "oauth-client: params cannot be nil")
-	assert.StrNotEmpty(c.wk.PushedAuthorizationRequestEndpoint, assert.Panic, "oauth-client: missing 'pushed_authorization_request_endpoint'")
+	assert.StrNotEmpty(c.issuer.wk.PushedAuthorizationRequestEndpoint, assert.Panic, "oauth-client: missing 'pushed_authorization_request_endpoint'")
 
 	// rfc9126
 	// 2.  Reject the request if the "request_uri" authorization request
@@ -58,12 +58,14 @@ func (c *OAuthClient) PlumbingNewHttpPARRequest(params url.Values) (*http.Reques
 		return nil, fmt.Errorf("rfc9126: 'request_uri' cannot be included in PAR request")
 	}
 
-	return c.authmethod.NewOAuthAuthenticatedRequest(PushedAuthorizationRequestEndpoint, c.wk.PushedAuthorizationRequestEndpoint, params)
+	return c.authmethod.NewOAuthAuthenticatedRequest(PushedAuthorizationRequestEndpoint, c.issuer.wk.PushedAuthorizationRequestEndpoint, params)
 }
 
 func (c *OAuthClient) PlumbingDoHttpPARRequest(ctx context.Context, req *http.Request) (_ *PushedAuthorizationRequestResponse, err error) {
 	assert.NotNil(ctx, assert.Panic, "rfc9126: 'ctx' cannot be nil")
 	assert.NotNil(req, assert.Panic, "rfc9126: 'req' cannot be nil")
+	assert.NotNil(c.http, assert.DefaultMode)
+	assert.NotNil(c.http.client, assert.DefaultMode)
 
 	endpoint := "par"
 	timer := prometheus.NewTimer(prometheus.ObserverFunc(func(v float64) {

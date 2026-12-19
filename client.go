@@ -10,7 +10,9 @@ import (
 type OAuthClient struct {
 	ClientId string
 
-	wk *WellKnownConfiguration
+	// wk     *WellKnownConfiguration
+	// keySet     JWKSet
+	issuer *Issuer
 
 	staticAuthzRequestOpt []OAuthOption
 
@@ -18,7 +20,6 @@ type OAuthClient struct {
 
 	authmethod AuthMethod
 	privateKey OAuthPrivateKey
-	keySet     JWKSet
 
 	userinfoHttpMethod   string
 	endSessionHttpMethod string
@@ -68,7 +69,7 @@ func WithOAuthPrivateKey(key OAuthPrivateKey) OAuthClientOptFunc {
 // from the 'jwks_uri' endpoint of the WellKknown
 func WithKeySet(ks JWKSet) OAuthClientOptFunc {
 	return func(oc *OAuthClient) {
-		oc.keySet = ks
+		oc.issuer.keySet = ks
 	}
 }
 
@@ -112,6 +113,13 @@ func WithEndSessionHttpMethod(method string) OAuthClientOptFunc {
 	}
 }
 
+// WithIssuer set a custom issuer
+func WithIssuer(issuer *Issuer) OAuthClientOptFunc {
+	return func(oc *OAuthClient) {
+		oc.issuer = issuer
+	}
+}
+
 // NewOAuthClient create a new [oauthx.OAuthClient] with options
 //
 // Example:
@@ -144,14 +152,18 @@ func WithEndSessionHttpMethod(method string) OAuthClientOptFunc {
 //	    // setting the production http.Client
 //	    oauthx.WithHttpClient(httpClient),
 //	)
-func NewOAuthClient(clientId string, wk *WellKnownConfiguration, opts ...OAuthClientOptFunc) *OAuthClient {
+func NewOAuthClient(clientID string, wk *WellKnownConfiguration, opts ...OAuthClientOptFunc) *OAuthClient {
 	assert.NotNil(wk, assert.Panic, "oauth-client: WellKnownConfiguration are required")
-	assert.StrNotEmpty(clientId, assert.Panic, "clientId cannot be empty")
+	assert.StrNotEmpty(clientID, assert.Panic, "clientId cannot be empty")
 
 	c := &OAuthClient{
-		ClientId:             clientId,
-		wk:                   wk,
-		authmethod:           NewAuthMethodNone(clientId), // default no auth method
+		ClientId: clientID,
+		issuer: &Issuer{
+			iss:        wk.Issuer,
+			wk:         wk,
+			defaultAlg: []string{"RS256"},
+		},
+		authmethod:           NewAuthMethodNone(clientID), // default no auth method
 		http:                 newHttpLimitClient(LIMIT_HTTP_RESP_BODY_MAX_SIZE_BYTES, http.DefaultClient),
 		rfc9101JarJwtTTL:     10 * time.Minute,
 		userinfoHttpMethod:   http.MethodGet,
@@ -165,8 +177,8 @@ func NewOAuthClient(clientId string, wk *WellKnownConfiguration, opts ...OAuthCl
 
 	// no explicit keyset default to
 	// 'jwks_uri' from metadata if defined
-	if c.keySet == nil && c.wk.JwksUri != "" {
-		c.keySet = NewRemoteJWKSet(wk.JwksUri, withRemoteJWKSetlimitClient(c.http))
+	if c.issuer.keySet == nil && wk.JwksUri != "" {
+		c.issuer.keySet = NewRemoteJWKSet(wk.JwksUri, withRemoteJWKSetlimitClient(c.http))
 	}
 
 	return c

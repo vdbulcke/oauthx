@@ -22,7 +22,7 @@ func (c *OAuthClient) PlumbingGenerateRFC9101RequestJwt(claims map[string]any, e
 	// The value of "aud" should be the value of
 	// the authorization server (AS) "issuer", as defined in RFC 8414
 	// [RFC8414].
-	jwtClaims["aud"] = c.wk.Issuer
+	jwtClaims["aud"] = c.issuer.wk.Issuer
 	jwtClaims["iss"] = c.ClientId
 
 	jti := assert.Must(RandString(10))

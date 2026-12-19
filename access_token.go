@@ -12,6 +12,12 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-playground/validator/v10"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/vdbulcke/assert"
+)
+
+var (
+	_ IssuedToken      = (*JwtAccessToken)(nil)
+	_ IssuedTokenExtra = (*JwtAccessToken)(nil)
 )
 
 // rfc9068
@@ -64,6 +70,19 @@ type JwtAccessToken struct {
 	RawSignedToken string `json:"-"`
 
 	Sig jose.Signature `json:"-"`
+}
+
+func (at *JwtAccessToken) GetIssuer(ctx context.Context) string {
+	return at.Issuer
+}
+
+func (at *JwtAccessToken) GetRawSignedJWT(ctx context.Context) string {
+	return at.RawSignedToken
+}
+
+func (at *JwtAccessToken) SetSignature(ctx context.Context, sig jose.Signature) error {
+	at.Sig = sig
+	return nil
 }
 
 // rfc9068
@@ -173,11 +192,12 @@ func (c *OAuthClient) JwtAccessTokenValidateEncrypted() JwtAccessTokenValidation
 func (c *OAuthClient) JwtAccessTokenValidateIssuer() JwtAccessTokenValidationFunc {
 	return func(ctx context.Context, at *JwtAccessToken, opt *JwtAccessTokenParseOption) error {
 
-		if at.Issuer == c.wk.Issuer {
-			return nil
-		}
+		err := c.issuer.ValidateIssuer(ctx, at)
+		if err != nil {
+			return fmt.Errorf("rfc9068: %w", err)
 
-		return fmt.Errorf("rfc9068: 'iss' validation error, expected '%s' got '%s'", c.wk.Issuer, at.Issuer)
+		}
+		return nil
 	}
 }
 
@@ -275,43 +295,26 @@ func (c *OAuthClient) JwtAccessTokenValidateAudiance() JwtAccessTokenValidationF
 
 func (c *OAuthClient) JwtAccessTokenValidateSignature() JwtAccessTokenValidationFunc {
 	return func(ctx context.Context, at *JwtAccessToken, opt *JwtAccessTokenParseOption) error {
+		assert.NotNil(c.issuer, assert.DefaultMode)
 
-		var supportedSigAlgs []jose.SignatureAlgorithm
+		var supportedSigAlgs []string
 		if len(opt.overrideSupportedAlg) > 0 {
-			for _, alg := range opt.overrideSupportedAlg {
-				supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
-			}
+			supportedSigAlgs = append(supportedSigAlgs, opt.overrideSupportedAlg...)
 		} else {
 			// default to provider metadata supported alg
-			for _, alg := range c.wk.IDTokenSigningAlgValuesSupported {
-				supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
-			}
+			supportedSigAlgs = append(supportedSigAlgs, c.issuer.wk.IDTokenSigningAlgValuesSupported...)
 		}
 
 		if len(supportedSigAlgs) == 0 {
 			// If no algorithms were specified by both the config and discovery, default
 			// to the one mandatory algorithm "RS256".
-			supportedSigAlgs = []jose.SignatureAlgorithm{jose.RS256}
+			supportedSigAlgs = []string{"RS256"}
 		}
 
-		jws, err := jose.ParseSigned(at.RawSignedToken, supportedSigAlgs)
+		err := c.issuer.ValidateSignature(ctx, at, supportedSigAlgs...)
 		if err != nil {
-			return fmt.Errorf("rfc9068: signature validation malformed jwt: %w", err)
+			return fmt.Errorf("rfc9068: %w", err)
 		}
-
-		// assert only one signature
-		if len(jws.Signatures) != 1 {
-			return fmt.Errorf("rfc9068: signature validation invalid signature nbr %d expected 1", len(jws.Signatures))
-		}
-
-		err = c.keySet.VerifySignature(ctx, jws)
-		if err != nil {
-			return fmt.Errorf("rfc9068: signature validation %w", err)
-		}
-
-		// set token siganture
-		sig := jws.Signatures[0]
-		at.Sig = sig
 
 		return nil
 	}
@@ -354,7 +357,7 @@ func (c *OAuthClient) NewDefaultJwtAccessTokenParseOption() *JwtAccessTokenParse
 	return &JwtAccessTokenParseOption{
 		RequireEncryption:    false,
 		overrideSupportedAlg: []string{},
-		clockSkew:            0,
+		clockSkew:            c.issuer.GetClockSkew(),
 		validationFunc: []JwtAccessTokenValidationFunc{
 
 			// *  The resource server MUST verify that the "typ" header value is

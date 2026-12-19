@@ -60,9 +60,9 @@ func (c *OAuthClient) PlumbingGenerateRevokeRequestParam(req *RevokeRequest) (ur
 func (c *OAuthClient) PlumbingNewHttpRevocationRequest(params url.Values) (*http.Request, error) {
 	assert.NotNil(c.authmethod, assert.Panic, "oauth-client: missing required 'authmethod'")
 	assert.NotNil(params, assert.Panic, "oauth-client: params cannot be nil")
-	assert.StrNotEmpty(c.wk.RevocationEndpoint, assert.Panic, "oauth-client: missing 'revocation_endpoint'")
+	assert.StrNotEmpty(c.issuer.wk.RevocationEndpoint, assert.Panic, "oauth-client: missing 'revocation_endpoint'")
 
-	return c.authmethod.NewOAuthAuthenticatedRequest(RevocationEndpoint, c.wk.RevocationEndpoint, params)
+	return c.authmethod.NewOAuthAuthenticatedRequest(RevocationEndpoint, c.issuer.wk.RevocationEndpoint, params)
 }
 
 func (c *OAuthClient) PlumbingDoHttpRevocationRequest(ctx context.Context, req *http.Request) (err error) {

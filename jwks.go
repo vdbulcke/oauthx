@@ -23,7 +23,7 @@ type JWKSet interface {
 }
 
 func (c *OAuthClient) GetJWKSet() JWKSet {
-	return c.keySet
+	return c.issuer.keySet
 }
 
 type RemoteJWKSetOptFunc func(ks *RemoteJWKSet)

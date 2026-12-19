@@ -107,16 +107,16 @@ func (c *OAuthClient) PlumbingGenerateEndSessionRequestParam(req *EndSessionRequ
 func (c *OAuthClient) PlumbingNewHttpEndSessionRequest(params url.Values) (*http.Request, error) {
 
 	assert.NotNil(params, assert.Panic, "oauth-client: params cannot be nil")
-	assert.StrNotEmpty(c.wk.EndSessionEndpoint, assert.Panic, "oauth-client: missing 'end_session_endpoint'")
+	assert.StrNotEmpty(c.issuer.wk.EndSessionEndpoint, assert.Panic, "oauth-client: missing 'end_session_endpoint'")
 
 	switch c.endSessionHttpMethod {
 	case http.MethodGet:
 
 		// add params as query string
 		var buf bytes.Buffer
-		buf.WriteString(c.wk.EndSessionEndpoint)
+		buf.WriteString(c.issuer.wk.EndSessionEndpoint)
 
-		if strings.Contains(c.wk.AuthorizationEndpoint, "?") {
+		if strings.Contains(c.issuer.wk.AuthorizationEndpoint, "?") {
 			buf.WriteByte('&')
 		} else {
 			buf.WriteByte('?')
@@ -133,7 +133,7 @@ func (c *OAuthClient) PlumbingNewHttpEndSessionRequest(params url.Values) (*http
 	case http.MethodPost:
 
 		// encode provided params, and create request
-		req, err := http.NewRequest(http.MethodPost, c.wk.EndSessionEndpoint, strings.NewReader(params.Encode()))
+		req, err := http.NewRequest(http.MethodPost, c.issuer.wk.EndSessionEndpoint, strings.NewReader(params.Encode()))
 		if err != nil {
 			return nil, err
 		}

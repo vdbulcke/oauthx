@@ -20,6 +20,11 @@ import (
 	"github.com/vdbulcke/oauthx/tracing"
 )
 
+var (
+	_ IssuedToken      = (*introspectionSignRequiredClaim)(nil)
+	_ IssuedTokenExtra = (*introspectionSignRequiredClaim)(nil)
+)
+
 // 2.2.  Introspection Response
 type IntrospectionResponse struct {
 	// active
@@ -247,7 +252,7 @@ func newDefaultIntrospectionParseOption() *IntrospectionParseOption {
 	}
 }
 
-// DoIntrospectionRequest
+// DoIntrospectionRequest make oauth2 introspection
 //
 // Example:
 //
@@ -295,14 +300,16 @@ func (c *OAuthClient) PlumbingGenerateIntrospectionRequestParam(req *Introspecti
 func (c *OAuthClient) PlumbingNewHttpIntrospectionRequest(params url.Values) (*http.Request, error) {
 	assert.NotNil(c.authmethod, assert.Panic, "oauth-client: missing required 'authmethod'")
 	assert.NotNil(params, assert.Panic, "oauth-client: params cannot be nil")
-	assert.StrNotEmpty(c.wk.IntrospectionEndpoint, assert.Panic, "oauth-client: missing 'introspection_endpoint'")
+	assert.StrNotEmpty(c.issuer.wk.IntrospectionEndpoint, assert.Panic, "oauth-client: missing 'introspection_endpoint'")
 
-	return c.authmethod.NewOAuthAuthenticatedRequest(IntrospectionEndpoint, c.wk.IntrospectionEndpoint, params)
+	return c.authmethod.NewOAuthAuthenticatedRequest(IntrospectionEndpoint, c.issuer.wk.IntrospectionEndpoint, params)
 }
 
 func (c *OAuthClient) PlumbingDoHttpIntrospectionRequest(ctx context.Context, req *http.Request, opts ...IntrospectionParseOptFunc) (_ *IntrospectionResponse, err error) {
 	assert.NotNil(ctx, assert.Panic, "oauth-client: 'ctx' cannot be nil")
 	assert.NotNil(req, assert.Panic, "oauth-client: 'req' cannot be nil")
+	assert.NotNil(c.http, assert.Panic, "oauth-client: 'c.http' cannot be nil")
+	assert.NotNil(c.http.client, assert.Panic, "oauth-client: 'c.http.client' cannot be nil")
 
 	endpoint := "introspection"
 	timer := prometheus.NewTimer(prometheus.ObserverFunc(func(v float64) {
@@ -344,7 +351,7 @@ func (c *OAuthClient) PlumbingDoHttpIntrospectionRequest(ctx context.Context, re
 	}
 
 	// NOTE: although not explicitly specified in rfc7662
-	// if reasonable to expect 200 OK status code
+	// it is reasonable to expect 200 OK status code
 	if resp.StatusCode != http.StatusOK {
 		err = fmt.Errorf("rfc7662: expected status code %d but got '%d'", http.StatusOK, resp.StatusCode)
 		httpErr.Err = err
@@ -459,35 +466,30 @@ func (c *OAuthClient) verifyIntrospectionSignature(ctx context.Context, r *Intro
 		return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: parse jwt sig %w", err)
 	}
 
-	var supportedSigAlgs []jose.SignatureAlgorithm
+	var claims introspectionSignRequiredClaim
+	if err = json.Unmarshal(payload, &claims); err != nil {
+		return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: signature validation required claims %w", err)
+	}
+
+	var supportedSigAlgs []string
 	if len(opt.overrideSupportedSigAlg) > 0 {
 		for _, alg := range opt.overrideSupportedSigAlg {
-			supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
+			supportedSigAlgs = append(supportedSigAlgs, alg)
 		}
 	} else {
 		// default to provider metadata supported alg
-		for _, alg := range c.wk.IntrospectionEndpointAuthSigningAlgValuesSupported {
-			supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
+		for _, alg := range c.issuer.wk.IntrospectionEndpointAuthSigningAlgValuesSupported {
+			supportedSigAlgs = append(supportedSigAlgs, alg)
 		}
 	}
 
 	if len(supportedSigAlgs) == 0 {
 		// If no algorithms were specified by both the config and discovery, default
 		// to the one mandatory algorithm "RS256".
-		supportedSigAlgs = []jose.SignatureAlgorithm{jose.RS256}
+		supportedSigAlgs = []string{"RS256"}
 	}
 
-	jws, err := jose.ParseSigned(token, supportedSigAlgs)
-	if err != nil {
-		return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: signature validation malformed jwt: %w", err)
-	}
-
-	// assert only one signature
-	if len(jws.Signatures) != 1 {
-		return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: signature validation invalid signature nbr %d expected 1", len(jws.Signatures))
-	}
-
-	err = c.keySet.VerifySignature(ctx, jws)
+	err = c.issuer.ValidateSignature(ctx, &claims, supportedSigAlgs...)
 	if err != nil {
 		return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: signature validation %w", err)
 	}
@@ -498,14 +500,10 @@ func (c *OAuthClient) verifyIntrospectionSignature(ctx context.Context, r *Intro
 	// the authorization server's issuer URL and the "aud" value set to the
 	// resource server's identifier.
 	if !opt.disableSignClaimValidation {
-		var claims introspectionSignRequiredClaim
-		if err = json.Unmarshal(payload, &claims); err != nil {
-			return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: signature validation required claims %w", err)
-		}
 
-		if claims.Issuer != c.wk.Issuer {
-			return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: invalid 'iss' expected '%s' got '%s' ", c.wk.Issuer, claims.Issuer)
-
+		err := c.issuer.ValidateIssuer(ctx, &claims)
+		if err != nil {
+			return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03:  validation %w", err)
 		}
 
 		if !slices.Contains(claims.Audience, c.ClientId) {
@@ -513,13 +511,10 @@ func (c *OAuthClient) verifyIntrospectionSignature(ctx context.Context, r *Intro
 		}
 	}
 
-	// set token siganture
-	sig := jws.Signatures[0]
-
 	r.RawHeader = header
 	r.RawPayload = payload
 	r.RawSig = rawsig
-	r.Sig = sig
+	r.Sig = claims.Sig
 
 	return payload, nil
 }
@@ -578,4 +573,20 @@ func (c *OAuthClient) decryptIntrospect(r *IntrospectionResponse, body []byte, o
 type introspectionSignRequiredClaim struct {
 	Issuer   string           `json:"iss"`
 	Audience jwt.ClaimStrings `json:"aud"`
+
+	RawSignedToken string         `json:"-"`
+	Sig            jose.Signature `json:"-"`
+}
+
+func (i *introspectionSignRequiredClaim) GetIssuer(ctx context.Context) string {
+	return i.Issuer
+}
+
+func (i *introspectionSignRequiredClaim) GetRawSignedJWT(ctx context.Context) string {
+	return i.RawSignedToken
+}
+
+func (i *introspectionSignRequiredClaim) SetSignature(ctx context.Context, sig jose.Signature) error {
+	i.Sig = sig
+	return nil
 }

@@ -231,9 +231,9 @@ func (c *OAuthClient) PlumbingGenerateTokenRequestParam(req *TokenRequest) (url.
 func (c *OAuthClient) PlumbingNewHttpTokenRequest(params url.Values) (*http.Request, error) {
 	assert.NotNil(c.authmethod, assert.Panic, "oauth-client: missing required 'authmethod'")
 	assert.NotNil(params, assert.Panic, "oauth-client: params cannot be nil")
-	assert.StrNotEmpty(c.wk.TokenEndpoint, assert.Panic, "oauth-client: missing 'token_endpoint'")
+	assert.StrNotEmpty(c.issuer.wk.TokenEndpoint, assert.Panic, "oauth-client: missing 'token_endpoint'")
 
-	return c.authmethod.NewOAuthAuthenticatedRequest(TokenEndpoint, c.wk.TokenEndpoint, params)
+	return c.authmethod.NewOAuthAuthenticatedRequest(TokenEndpoint, c.issuer.wk.TokenEndpoint, params)
 }
 
 func (c *OAuthClient) PlumbingDoHttpTokenRequest(ctx context.Context, req *http.Request) (_ *TokenResponse, err error) {

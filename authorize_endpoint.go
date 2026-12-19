@@ -183,9 +183,9 @@ func (c *OAuthClient) DoAuthorizationRequest(ctx context.Context, authz *AuthZRe
 }
 
 func (c *OAuthClient) PlumbingGenerateAuthorizationUrl(params url.Values) string {
-	assert.StrNotEmpty(c.wk.AuthorizationEndpoint, assert.Panic, "oauth-client: missing required 'authorization_endpoint'")
+	assert.StrNotEmpty(c.issuer.wk.AuthorizationEndpoint, assert.Panic, "oauth-client: missing required 'authorization_endpoint'")
 
-	return PlumbingAddParamToEndpoint(c.wk.AuthorizationEndpoint, params)
+	return PlumbingAddParamToEndpoint(c.issuer.wk.AuthorizationEndpoint, params)
 }
 
 func PlumbingAddParamToEndpoint(endpoint string, params url.Values) string {

@@ -19,6 +19,11 @@ import (
 	"github.com/vdbulcke/oauthx/tracing"
 )
 
+var (
+	_ IssuedToken      = (*userinfoSignRequiredClaim)(nil)
+	_ IssuedTokenExtra = (*userinfoSignRequiredClaim)(nil)
+)
+
 type Userinfo struct {
 	//    The "sub" (subject) Claim MUST always be returned in the UserInfo
 	Sub string `json:"sub,omitempty" validate:"required"`
@@ -156,10 +161,10 @@ func (c *OAuthClient) DoUserinfoRequest(ctx context.Context, accessToken string,
 }
 
 func (c *OAuthClient) PlumbingNewHttpUserinfoRequest(ctx context.Context, accessToken string) (*http.Request, error) {
-	assert.NotNil(c.wk, assert.Panic, "userinfo: wellknown cannot be nil")
-	assert.StrNotEmpty(c.wk.UserinfoEndpoint, assert.Panic, "userinfo: 'userinfo_endpoint' cannot be empty")
+	assert.NotNil(c.issuer.wk, assert.Panic, "userinfo: wellknown cannot be nil")
+	assert.StrNotEmpty(c.issuer.wk.UserinfoEndpoint, assert.Panic, "userinfo: 'userinfo_endpoint' cannot be empty")
 
-	req, err := http.NewRequestWithContext(ctx, c.userinfoHttpMethod, c.wk.UserinfoEndpoint, nil)
+	req, err := http.NewRequestWithContext(ctx, c.userinfoHttpMethod, c.issuer.wk.UserinfoEndpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("userinfo: %w", err)
 	}
@@ -305,37 +310,37 @@ func (c *OAuthClient) verifyUserinfoSignature(ctx context.Context, u *Userinfo, 
 		return nil, fmt.Errorf("userinfo: parse jwt sig %w", err)
 	}
 
-	var supportedSigAlgs []jose.SignatureAlgorithm
+	u.RawHeader = header
+	u.RawPayload = payload
+	u.RawSig = rawsig
+
+	var userinfoJWT userinfoSignRequiredClaim
+	err = json.Unmarshal(payload, &userinfoJWT)
+	if err != nil {
+		return nil, fmt.Errorf("userinfo: parse jwt claims %w", err)
+	}
+
+	var supportedSigAlgs []string
 	if len(opt.overrideSupportedSigAlg) > 0 {
 		for _, alg := range opt.overrideSupportedSigAlg {
-			supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
+			supportedSigAlgs = append(supportedSigAlgs, alg)
 		}
 	} else {
 		// default to provider metadata supported alg
-		for _, alg := range c.wk.UserinfoSigningAlgValuesSupported {
-			supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
+		for _, alg := range c.issuer.wk.UserinfoSigningAlgValuesSupported {
+			supportedSigAlgs = append(supportedSigAlgs, alg)
 		}
 	}
 
 	if len(supportedSigAlgs) == 0 {
 		// If no algorithms were specified by both the config and discovery, default
 		// to the one mandatory algorithm "RS256".
-		supportedSigAlgs = []jose.SignatureAlgorithm{jose.RS256}
+		supportedSigAlgs = []string{"RS256"}
 	}
 
-	jws, err := jose.ParseSigned(token, supportedSigAlgs)
+	err = c.issuer.ValidateSignature(ctx, &userinfoJWT, supportedSigAlgs...)
 	if err != nil {
-		return nil, fmt.Errorf("userinfo: signature validation malformed jwt: %w", err)
-	}
-
-	// assert only one signature
-	if len(jws.Signatures) != 1 {
-		return nil, fmt.Errorf("userinfo: signature validation invalid signature nbr %d expected 1", len(jws.Signatures))
-	}
-
-	err = c.keySet.VerifySignature(ctx, jws)
-	if err != nil {
-		return nil, fmt.Errorf("userinfo: signature validation %w", err)
+		return nil, fmt.Errorf("userinfo:  %w", err)
 	}
 
 	// If signed, the UserInfo Response MUST contain the Claims "iss"
@@ -343,29 +348,17 @@ func (c *OAuthClient) verifyUserinfoSignature(ctx context.Context, u *Userinfo, 
 	// the OP's Issuer Identifier URL.  The "aud" value MUST be or include
 	// the RP's Client ID value.
 	if !opt.disableSignClaimValidation {
-		var claims userinfoSignRequiredClaim
-		if err = json.Unmarshal(payload, &claims); err != nil {
-			return nil, fmt.Errorf("userinfo: signature validation required claims %w", err)
+		err := c.issuer.ValidateIssuer(ctx, &userinfoJWT)
+		if err != nil {
+			return nil, fmt.Errorf("userinfo:  %w", err)
 		}
 
-		if claims.Issuer != c.wk.Issuer {
-			return nil, fmt.Errorf("userinfo: invalid 'iss' expected %s got %s ", c.wk.Issuer, claims.Issuer)
-
-		}
-
-		if !slices.Contains(claims.Audience, c.ClientId) {
-			return nil, fmt.Errorf("userinfo: invalid 'aud' expected %s in [%s] ", c.ClientId, strings.Join(claims.Audience, ","))
+		if !slices.Contains(userinfoJWT.Audience, c.ClientId) {
+			return nil, fmt.Errorf("userinfo: invalid 'aud' expected %s in [%s] ", c.ClientId, strings.Join(userinfoJWT.Audience, ","))
 		}
 	}
 
-	// set token siganture
-	sig := jws.Signatures[0]
-
-	u.RawHeader = header
-	u.RawPayload = payload
-	u.RawSig = rawsig
-	u.Sig = sig
-
+	u.Sig = userinfoJWT.Sig
 	return payload, nil
 }
 
@@ -427,4 +420,20 @@ type userinfoRequireClaims struct {
 type userinfoSignRequiredClaim struct {
 	Issuer   string           `json:"iss"`
 	Audience jwt.ClaimStrings `json:"aud"`
+
+	RawSignedToken string         `json:"-"`
+	Sig            jose.Signature `json:"-"`
+}
+
+func (u *userinfoSignRequiredClaim) GetIssuer(ctx context.Context) string {
+	return u.Issuer
+}
+
+func (u *userinfoSignRequiredClaim) GetRawSignedJWT(ctx context.Context) string {
+	return u.RawSignedToken
+}
+
+func (u *userinfoSignRequiredClaim) SetSignature(ctx context.Context, sig jose.Signature) error {
+	u.Sig = sig
+	return nil
 }

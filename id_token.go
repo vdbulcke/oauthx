@@ -24,6 +24,11 @@ var (
 	ErrValidationMissingAtHash = errors.New("id_token: missing 'at_hash' claims")
 )
 
+var (
+	_ IssuedToken      = (*IDToken)(nil)
+	_ IssuedTokenExtra = (*IDToken)(nil)
+)
+
 // IDToken openid-core-spec 2. ID Token
 //
 //	The primary extension that OpenID Connect makes to OAuth 2.0 to
@@ -365,6 +370,19 @@ func (s *JsonArrayAmr) UnmarshalJSON(data []byte) (err error) {
 	return nil
 }
 
+func (t *IDToken) GetIssuer(ctx context.Context) string {
+	return t.Issuer
+}
+
+func (t *IDToken) GetRawSignedJWT(ctx context.Context) string {
+	return t.RawSignedToken
+}
+
+func (t *IDToken) SetSignature(ctx context.Context, sig jose.Signature) error {
+	t.Sig = sig
+	return nil
+}
+
 // UnmarshallClaims [json.Unmarshal] jwt payload into
 // custom claims struct.
 //
@@ -420,11 +438,12 @@ func WithIDTokenRequiredClaimsValidation() IDTokenValidationFunc {
 //     value of the "iss" (issuer) Claim.
 func (c *OAuthClient) WithIDTokenIssuerValidation() IDTokenValidationFunc {
 	return func(ctx context.Context, t *IDToken) error {
-		if c.wk.Issuer == t.Issuer {
-			return nil
+		err := c.issuer.ValidateIssuer(ctx, t)
+		if err != nil {
+			return fmt.Errorf("id_token: %w", err)
 		}
 
-		return fmt.Errorf("id_token: 'iss' validation error, expected '%s' got '%s'", c.wk.Issuer, t.Issuer)
+		return nil
 	}
 }
 
@@ -521,49 +540,35 @@ func (c *OAuthClient) WithIDTokenAuthorizePartyValidation() IDTokenValidationFun
 func (c *OAuthClient) WithIDTokenSignatureValidation(overrideSupportedAlg []string) IDTokenValidationFunc {
 	return func(ctx context.Context, t *IDToken) error {
 
-		var supportedSigAlgs []jose.SignatureAlgorithm
+		var supportedSigAlgs []string
 		if len(overrideSupportedAlg) > 0 {
 			for _, alg := range overrideSupportedAlg {
-				supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
+				supportedSigAlgs = append(supportedSigAlgs, alg)
 			}
 		} else {
 			// default to provider metadata supported alg
-			for _, alg := range c.wk.IDTokenSigningAlgValuesSupported {
-				supportedSigAlgs = append(supportedSigAlgs, jose.SignatureAlgorithm(alg))
+			for _, alg := range c.issuer.wk.IDTokenSigningAlgValuesSupported {
+				supportedSigAlgs = append(supportedSigAlgs, alg)
 			}
 		}
 
 		if len(supportedSigAlgs) == 0 {
 			// If no algorithms were specified by both the config and discovery, default
 			// to the one mandatory algorithm "RS256".
-			supportedSigAlgs = []jose.SignatureAlgorithm{jose.RS256}
+			supportedSigAlgs = []string{"RS256"}
 		}
 
-		jws, err := jose.ParseSigned(t.RawSignedToken, supportedSigAlgs)
+		err := c.issuer.ValidateSignature(ctx, t, supportedSigAlgs...)
 		if err != nil {
-			return fmt.Errorf("id_token: signature validation malformed jwt: %w", err)
+			return fmt.Errorf("id_token: %w", err)
 		}
-
-		// assert only one signature
-		if len(jws.Signatures) != 1 {
-			return fmt.Errorf("id_token: signature validation invalid signature nbr %d expected 1", len(jws.Signatures))
-		}
-
-		err = c.keySet.VerifySignature(ctx, jws)
-		if err != nil {
-			return fmt.Errorf("id_token: signature validation %w", err)
-		}
-
-		// set token siganture
-		sig := jws.Signatures[0]
-		t.Sig = sig
 
 		return nil
 
 	}
 }
 
-// WithIDTokenExpirationValidation
+// WithIDTokenExpirationValidation validate token timing
 //
 //  9. The current time MUST be before the time represented by the
 //     "exp" Claim.
@@ -572,16 +577,23 @@ func (c *OAuthClient) WithIDTokenSignatureValidation(overrideSupportedAlg []stri
 //     too far away from the current time, limiting the amount of time
 //     that nonces need to be stored to prevent attacks.  The
 //     acceptable range is Client specific.
-func WithIDTokenExpirationValidation() IDTokenValidationFunc {
+func WithIDTokenExpirationValidation(skew time.Duration) IDTokenValidationFunc {
 	return func(ctx context.Context, t *IDToken) error {
 		now := time.Now()
 
-		if t.ExpiresAt.Time.Before(now) {
-			return fmt.Errorf("id_token: expiration 'exp' '%s' before '%s'", t.ExpiresAt.Time.String(), now.String())
+		if t.ExpiresAt.Before(now.Add(-skew)) {
+			return fmt.Errorf("id_token: expiration 'exp' '%s' before '%s' skew %q",
+				t.ExpiresAt.String(),
+				now.String(),
+				skew.String())
+
 		}
 
-		if t.IssuedAt.Time.After(now) {
-			return fmt.Errorf("id_token: expiration 'iat' '%s' after '%s'", t.IssuedAt.Time.String(), now.String())
+		if t.IssuedAt.After(now.Add(skew)) {
+			return fmt.Errorf("id_token: expiration 'iat' '%s' after '%s' %q",
+				t.IssuedAt.String(),
+				now.String(),
+				skew.String())
 		}
 
 		return nil
@@ -673,7 +685,7 @@ func (c *OAuthClient) NewIDTokenDefaultValidation(extraOpts ...IDTokenValidation
 		//     too far away from the current time, limiting the amount of time
 		//     that nonces need to be stored to prevent attacks.  The
 		//     acceptable range is Client specific.
-		WithIDTokenExpirationValidation(),
+		WithIDTokenExpirationValidation(c.issuer.GetClockSkew()),
 	}
 
 	return append(defaultOpts, extraOpts...)
