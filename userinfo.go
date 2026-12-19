@@ -320,6 +320,9 @@ func (c *OAuthClient) verifyUserinfoSignature(ctx context.Context, u *Userinfo, 
 		return nil, fmt.Errorf("userinfo: parse jwt claims %w", err)
 	}
 
+	// save raw token
+	userinfoJWT.RawSignedToken = token
+
 	var supportedSigAlgs []string
 	if len(opt.overrideSupportedSigAlg) > 0 {
 		for _, alg := range opt.overrideSupportedSigAlg {

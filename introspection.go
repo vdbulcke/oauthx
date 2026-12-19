@@ -471,6 +471,9 @@ func (c *OAuthClient) verifyIntrospectionSignature(ctx context.Context, r *Intro
 		return nil, fmt.Errorf("draft-ietf-oauth-jwt-introspection-response-03: signature validation required claims %w", err)
 	}
 
+	// set token string
+	claims.RawSignedToken = token
+
 	var supportedSigAlgs []string
 	if len(opt.overrideSupportedSigAlg) > 0 {
 		for _, alg := range opt.overrideSupportedSigAlg {
